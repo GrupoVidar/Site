@@ -211,6 +211,104 @@ test.describe("responsividade base", () => {
   });
 });
 
+test.describe("pesquisadores", () => {
+  test("separa os perfis atuais de quem passou pelo grupo", async ({ page }) => {
+    await page.goto("/pesquisadores.html");
+
+    const secoes = page.getByRole("main").getByRole("region");
+    await expect(secoes.nth(0)).toHaveAccessibleName("Nossos Pesquisadores");
+    await expect(secoes.nth(1)).toHaveAccessibleName("Passaram por aqui");
+
+    const atuais = secoes.nth(0);
+    const egressas = secoes.nth(1);
+    const titulosAtuais = atuais.getByRole("heading", { level: 3 });
+    await expect(titulosAtuais.nth(0)).toHaveText("Profa. Dra. M\u00f4nica Costa");
+    await expect(titulosAtuais.nth(1)).toHaveText("Profa. Dra. Caroline Barroncas");
+    const perfil = (secao, nome) =>
+      secao.locator(".pesquisador").filter({
+        has: page.getByRole("heading", { name: nome }),
+      });
+
+    await expect(egressas.getByRole("heading", { level: 3 })).toHaveText([
+      "Profa. Me. Hannyn Barbara",
+      "Profa. Me. Fanuela Vasconcelos",
+      "Profa. Me. Nat\u00e1lia Amorim",
+      "Profa. Dra. Alcid\u00e9ia Margareth Trancoso",
+    ]);
+    for (const nome of [/Hannyn/, /Fanuela/, /Nat\u00e1lia/]) {
+      await expect(perfil(egressas, nome).locator(".bio")).toContainText(
+        /mestra\b/i
+      );
+    }
+    const anaMaria = perfil(atuais, "Profa. Me. Ana Maria");
+    await expect(anaMaria.locator(".bio")).toContainText(
+      "Mestra"
+    );
+    await expect(perfil(atuais, /Caroline/).locator(".bio")).toHaveText(
+      /^\s*Vice-l\u00edder do Grupo de Pesquisa Vidar em In-Tens\u00f5es e\s+coordenadora do CEIVA\..*\(2023-2026\)/s
+    );
+    await expect(perfil(atuais, /Costa/).locator(".bio")).toHaveText(
+      /^\s*L\u00edder do Grupo de Pesquisa Vidar em In-Tens\u00f5es e coordenadora\s+do CEIVA\./
+    );
+    await expect(perfil(atuais, /Aikawa/).locator(".bio")).toHaveText(
+      /^\s*Doutora.*EDUCANORTE\/PGEDA.*\(2025\)/s
+    );
+    await expect(perfil(atuais, /Aikawa/).locator(".bio")).not.toContainText(
+      "atuando como professora, apoio"
+    );
+    await expect(perfil(atuais, /Stivisson/).locator(".bio")).toHaveText(
+      /^\s*Doutorando em Educa\u00e7\u00e3o em Ci\u00eancias na Amaz\u00f4nia no PPGEEC\./
+    );
+
+    await expect(perfil(atuais, /Vitor Gon\u00e7alves/).locator(".bio")).toContainText(
+      "(POSGRAD/FAPEAM 2026)"
+    );
+
+    const novosPerfis = [
+      ["Guilherme Soares", "Prof. Me."],
+      ["Maria Eduarda", "Profa. Pesq."],
+      ["Vitor Gon\u00e7alves", "Prof. Pesq."],
+    ];
+    for (const [nome, titulo] of novosPerfis) {
+      const card = perfil(atuais, `${titulo} ${nome}`);
+      const foto = card.getByRole("img", { name: nome, exact: true });
+      await foto.scrollIntoViewIfNeeded();
+      await expect(foto).toHaveJSProperty("complete", true);
+      expect(await foto.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+
+  test("abre os curriculos em outra aba e mantem a pagina do grupo", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/pesquisadores.html");
+
+    const links = page.locator(".pesquisador .links a");
+    await expect(
+      links.and(page.locator("[target='_blank'][rel~='noopener']"))
+    ).toHaveCount(await links.count());
+
+    const curriculos = [
+      ["Guilherme Soares", "2969196957539491"],
+      ["Maria Eduarda", "4519903259866124"],
+      ["Vitor Gon\u00e7alves", "4856600171493473"],
+    ];
+    for (const [nome, id] of curriculos) {
+      const url = `https://busca-cv-lattes.cnpq.br/curriculo/${id}`;
+      await context.route(url, (route) =>
+        route.fulfill({ body: "Curriculo Lattes" })
+      );
+      const link = page.getByRole("link", { name: new RegExp(nome) });
+      await expect(link).toHaveAttribute("href", url);
+      const [aba] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+      await expect(aba).toHaveURL(url);
+      await expect(page).toHaveURL(/\/pesquisadores\.html$/);
+      await aba.close();
+    }
+  });
+});
+
 test.describe("eventos", () => {
   test("home exibe os tres eventos mais recentes", async ({
     page,

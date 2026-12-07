@@ -3882,6 +3882,10 @@ body.pesquisadores-page .titulo-secao {
   border-bottom-color: var(--verde-cinza);
 }
 
+.secao-pesquisadores > section + section {
+  margin-top: 2rem;
+}
+
 body.pesquisadores-page .pesquisador {
   border: 1px solid rgba(146, 75, 56, 0.38);
   background: rgba(255, 255, 255, 0.92);
